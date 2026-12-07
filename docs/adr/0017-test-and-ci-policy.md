@@ -135,6 +135,25 @@ touched Node — while the release job would have failed the same way on the nex
 The selector moved under the repository, the same arriving change D43 refuses for the Valkey
 lines.
 
+Amended 2026-12-07: **D46's third and fourth rules follow semantic-release 26, and D46 gains a
+sixth rule.** semantic-release 26.0.1 depends on `@semantic-release/release-notes-generator`
+15.0.0-beta.4 (conventional-changelog-writer 9.3.0) and `@semantic-release/commit-analyzer`
+14.0.0-beta.5 itself, so `package.json` pins neither plugin and carries no override any more.
+Its plugin loader moved into `@semantic-release/core`, which resolves a plugin from the core's
+own install, then from the project; a copy nested under `node_modules/semantic-release`, where the
+check looked first, is never loaded. In a copy of the tree with the generator 14.1.1 pinned at the
+root again, the previous check printed the nested 15.0.0-beta.4 and passed, while the core
+resolves the root's 14.1.1 — the incident of 2026-10-11 the other way round. The check as it is
+now loads 14.1.1 there and fails, exit 1, `FAIL: generateNotes threw - the
+release-notes-generator/preset/writer set is broken` with `Missing helper:
+"conventional-changelog-conventionalcommits requires conventional-changelog-writer@9 or newer`.
+Renovate's semantic-release 26 pull request #289 never reached the check: its lockfile update
+failed (sixth rule). *(Verified 2026-12-07 on macOS with Node 26.14.0 and npm 11.21.3: `npm ci`,
+`npm audit signatures` and `make test-release-tooling` pass, `analyzeCommits -> major`,
+`generateNotes -> 641 chars`; `npm ls conventional-changelog-writer --all` lists 9.3.0 once;
+`renovate-config-validator --strict` (Renovate 45) accepts `renovate.json`. Not verified: the next
+Renovate run writing a lockfile with npm 11.)*
+
 Amended 2026-11-12: **D31 fixes the Kind snapshotter of the E2E legs, and D5 corrects why no
 leg can run a user namespace.** From 2026-11-05 on, the single-node legs lost their runner pod
 to eviction — three of the four Renovate PRs of D46's amendment, and the pull request that
@@ -966,8 +985,8 @@ a failed run leaves one namespace running for the rest of the suite, on a cluste
 deleted at the end of the job anyway.
 
 **D46 — The release tooling is exercised where its updates land: in PR CI, against the
-committed lockfile.** ~~Three~~ Five rules *(the fourth added 2026-10-11, the fifth
-2026-11-08)*:
+committed lockfile.** ~~Three~~ ~~Five~~ Six rules *(the fourth added 2026-10-11, the fifth
+2026-11-08, the sixth 2026-12-07)*:
 
 * [`hack/verify-release-tooling.mjs`](../../hack/verify-release-tooling.mjs) drives
   `analyzeCommits` and `generateNotes` through the plugin configuration read from
@@ -987,27 +1006,40 @@ committed lockfile.** ~~Three~~ Five rules *(the fourth added 2026-10-11, the fi
   `@semantic-release/release-notes-generator` ships conventional-changelog-writer@9. A
   Renovate PR bumping the preset to 10.x goes red in `release-tooling`; that red is the
   signal that upstream is still incompatible, not an obstacle to work around.~~
-  *(Re-decided 2026-10-11:)* The preset is on the 10.x line and
-  `@semantic-release/release-notes-generator` is pinned to `15.0.0-beta.3`, the first release
-  that ships writer@9 next to it. It is a prerelease, taken because no stable one exists and the
-  render check above is what decides whether a set works: it rendered every section with this
-  set, where 14.1.1 with preset 10 threw `Missing helper`. A prerelease pin is moved by Renovate
-  to a later prerelease of the same version or to the stable release (its documented
-  `ignoreUnstable` behaviour, not yet observed here), each through the same check; npm PRs are
-  not automerged, so a person merges them.
-  `@semantic-release/commit-analyzer` stays on 13.x: it loads the preset with parser 6 and
-  classified the synthetic commit set correctly, so its 14.0.0 prerelease is not needed. A
-  preset or generator PR that goes red in `release-tooling` still means the set does not work,
-  and it is still not worked around. *(Amended 2026-10-11:)* `package.json` overrides the
-  generator everywhere in the tree with the version of the direct pin
-  (`"$@semantic-release/release-notes-generator"`), so semantic-release's own `^14.1.0` cannot
-  keep a second, older copy beside it; the override follows the pin, and Renovate moves only the
-  pin.
+  ~~*(Re-decided 2026-10-11:)* The preset is on the 10.x line and~~
+  ~~`@semantic-release/release-notes-generator` is pinned to `15.0.0-beta.3`, the first release~~
+  ~~that ships writer@9 next to it. It is a prerelease, taken because no stable one exists and the~~
+  ~~render check above is what decides whether a set works: it rendered every section with this~~
+  ~~set, where 14.1.1 with preset 10 threw `Missing helper`. A prerelease pin is moved by Renovate~~
+  ~~to a later prerelease of the same version or to the stable release (its documented~~
+  ~~`ignoreUnstable` behaviour, not yet observed here), each through the same check; npm PRs are~~
+  ~~not automerged, so a person merges them.~~
+  ~~`@semantic-release/commit-analyzer` stays on 13.x: it loads the preset with parser 6 and~~
+  ~~classified the synthetic commit set correctly, so its 14.0.0 prerelease is not needed. A~~
+  ~~preset or generator PR that goes red in `release-tooling` still means the set does not work,~~
+  ~~and it is still not worked around. *(Amended 2026-10-11:)* `package.json` overrides the~~
+  ~~generator everywhere in the tree with the version of the direct pin~~
+  ~~(`"$@semantic-release/release-notes-generator"`), so semantic-release's own `^14.1.0` cannot~~
+  ~~keep a second, older copy beside it; the override follows the pin, and Renovate moves only the~~
+  ~~pin.~~
+  *(Re-decided 2026-12-07:)* The preset is on the 10.x line, and `package.json` pins neither
+  `@semantic-release/release-notes-generator` nor `@semantic-release/commit-analyzer` and carries
+  no override: semantic-release 26 depends on the generator 15.0.0-beta.4, which ships writer@9,
+  and on the analyzer 14.0.0-beta.5, so the tree holds one copy of each and one
+  conventional-changelog-writer. A root pin of either plugin is not a choice but a shadow: the
+  release loads the root's copy before the one semantic-release depends on (fourth rule). Both are
+  prereleases, taken with semantic-release 26 because it depends on them; Renovate moves
+  semantic-release, and with it both. A preset or semantic-release PR that goes red in
+  `release-tooling` still means the set does not work, and it is still not worked around.
 * *(Added 2026-10-11.)* **The check loads each plugin the way semantic-release does** — from
   semantic-release's own install first, from the project only when that finds nothing — and
   prints the version and path it rendered with. A check that imports the plugins from the
   project root tests the pin, not what the release job runs, and passed on the set that failed
-  the release above.
+  the release above. *(Amended 2026-12-07:)* semantic-release 26 loads through
+  `@semantic-release/core`, from the core's install first and from the project only when that
+  finds nothing; the check resolves from the core's `lib/plugins/utils.js` the same way. Resolving
+  from semantic-release's own install, as for semantic-release 25, passed on a root pin of the
+  generator 14.1.1 that the release loads and fails on.
 * *(Added 2026-11-08.)* **Node is pinned once, exactly, in [`.nvmrc`](../../.nvmrc)**, and both
   jobs that run it — `release-tooling` and `semantic-release` — install that version with
   `node-version-file`, after installing `libatomic1`. Exact rather than a major, for the reason
@@ -1019,6 +1051,15 @@ committed lockfile.** ~~Three~~ Five rules *(the fourth added 2026-10-11, the fi
   (ADR 0005 D11). The check fails a run whose Node major differs from the pin and prints both
   versions, so a local `make test-release-tooling` on another major goes red instead of testing a
   runtime the release never uses.
+* *(Added 2026-12-07.)* **Renovate writes `package-lock.json` with npm 11**
+  (`constraints.npm: "^11"` in [`renovate.json`](../../renovate.json)), the npm of the Node in
+  `.nvmrc` (26.14.0 ships 11.21.3), which both jobs run. Unconstrained, Renovate installs the
+  newest npm. npm 12's default `allow-remote=none` refuses the registry tarball of a package that
+  declares `bundleDependencies` under `--package-lock-only` (npm/cli#9800; no npm release carries a
+  fix on 2026-12-07), and semantic-release 26 brings `npm` 12 through `@semantic-release/npm`,
+  which declares them. #289 failed with `EALLOWREMOTE` on `npm-12.2.3.tgz`, kept the semantic-release
+  25 lockfile beside the 26 pin, and `npm ci` refused the branch. The constraint names the npm
+  major of the pinned Node and moves with it, by hand, when a Node major brings another.
 
 ### The rootless posture ([ADR 0032](0032-generated-pods-run-rootless.md))
 
@@ -1607,6 +1648,11 @@ Rejected: it covers four cluster shapes, not the 72-row matrix, and it cannot ex
 repair template's "baseline, but not restricted" at all. The repair is inserted only while
 legacy pods exist, and a restricted namespace would simply refuse it.
 
+### Let Renovate run npm 12 with `allow-remote=all` (D46)
+
+Rejected: it turns off npm 12's guard against remote tarballs to get around its bug, and
+Renovate would still write the lockfile with an npm major that neither job runs.
+
 ## Residual risks
 
 * **D61's retry has not run.** Locally the pre-pull succeeded at the first attempt, and the
@@ -1693,7 +1739,8 @@ legacy pods exist, and a restricted namespace would simply refuse it.
   (D46).** A break confined to semantic-release core — plugin loading, CLI flags, the
   verifyConditions of the git and github plugins — is outside it; those need repository
   credentials a PR must not hold, and in both observed incidents they failed loudly, not
-  silently. The synthetic context also freezes the plugin API shape of semantic-release 25:
+  silently. The synthetic context also freezes the plugin API shape of ~~semantic-release 25~~
+  semantic-release 26 *(passes on 26.0.1, 2026-12-07)*:
   a future major that changes what `generateNotes` receives fails the check, which is the
   point, but the failure will name this script rather than the incompatibility.
 * **D46's fifth rule was checked off CI, not yet on a runner** (recorded 2026-11-08). Verified:

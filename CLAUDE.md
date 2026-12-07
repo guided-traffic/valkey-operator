@@ -390,14 +390,21 @@ missing sections; the `release-tooling` CI job runs it on every PR, and the `sem
 job depends on it. `package-lock.json` is committed and both jobs use `npm ci`. ~~The preset
 stays on the 9.x line until `@semantic-release/release-notes-generator` ships
 conventional-changelog-writer@9 — a red Renovate PR for preset 10.x is the signal that
-upstream is still incompatible.~~ *(Re-decided 2026-10-11:)* the preset is on 10.x with the
+upstream is still incompatible.~~ ~~*(Re-decided 2026-10-11:)* the preset is on 10.x with the
 generator pinned to `15.0.0-beta.3`, the first release shipping writer@9; the commit analyzer
-stays on 13.x. A red `release-tooling` on a preset or generator PR still means the set does not
-work. **semantic-release loads a plugin from its own install before the project's**, so its own
-dependency on the generator (`^14.1.0`) won over the pin and the first release on preset 10
-failed while the check was green: `package.json` now overrides the generator to the pinned
-version tree-wide, and the check resolves every plugin the way semantic-release does and prints
-the copy it used. **Node is pinned once, exactly, in `.nvmrc`** (decided 2026-11-08): both Node
+stays on 13.x.~~ *(Re-decided 2026-12-07:)* the preset is on 10.x, and `package.json` pins
+neither the generator nor the commit analyzer and carries no override: semantic-release 26
+depends on the generator 15.0.0-beta.4 (writer@9) and the analyzer 14.0.0-beta.5 itself, and one
+conventional-changelog-writer is in the tree. A red `release-tooling` on a preset or
+semantic-release PR still means the set does not work. **semantic-release 26 loads a plugin
+through `@semantic-release/core`, from the core's install first and then from the project**, so a
+root pin of a plugin shadows the version semantic-release depends on, and the release loads the
+pin. (semantic-release 25 resolved from its own install first; there its own generator `^14.1.0`
+won over the pin, and the first release on preset 10 failed while the check was green.) The check
+resolves every plugin the way semantic-release does and prints the copy it used. **Renovate
+writes `package-lock.json` with npm 11** (`constraints.npm`): npm 12 refuses the tarball of npm 12
+itself, which semantic-release 26 brings, under `--package-lock-only` (`EALLOWREMOTE`,
+npm/cli#9800), and the semantic-release 26 PR kept the old lockfile. **Node is pinned once, exactly, in `.nvmrc`** (decided 2026-11-08): both Node
 jobs read it with `node-version-file` and install `libatomic1` first. They used to take
 `lts/*`, which moved to Node 26 on 2026-10-28; its binary links `libatomic.so.1`, the runner
 image lacks it, `node` exited 127 and `Release Tooling` was red on every PR with no PR touching

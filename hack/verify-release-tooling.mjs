@@ -37,19 +37,26 @@ if (process.versions.node.split(".")[0] !== pinnedNode.split(".")[0]) {
   );
 }
 
-// semantic-release loads a plugin from its own install first and from the
-// project only when that finds nothing (lib/plugins/utils.js:
-// importFrom.silent(__dirname, name) || importFrom(cwd, name)). Its own
-// dependency on a plugin therefore wins over the project's pin whenever the two
-// ranges disagree and npm nests a second copy under node_modules/semantic-release.
-// This check resolves the plugins the same way, or it renders with a copy the
-// release job never loads: on 2026-10-11 it rendered preset 10 with the pinned
-// release-notes-generator 15.0.0-beta.3 and passed, while the release job loaded
-// the 14.1.1 that semantic-release 25 depends on and failed with "Missing helper".
+// semantic-release 26 loads a plugin through @semantic-release/core, from the
+// core's own install first and from the project only when that finds nothing
+// (@semantic-release/core lib/plugins/utils.js:
+// resolveFrom.silent(__dirname, name) || resolveFrom(cwd, name)). A copy nested
+// under the core wins over the project's; a copy nested under
+// node_modules/semantic-release is never seen, so there a project pin wins over
+// the version semantic-release depends on. This check resolves the plugins the
+// same way, or it renders with a copy the release job never loads: on
+// 2026-10-11 it rendered preset 10 with the pinned release-notes-generator
+// 15.0.0-beta.3 and passed, while the release job (semantic-release 25, which
+// resolved from its own install) loaded the 14.1.1 it depends on and failed with
+// "Missing helper". package.json pins neither plugin, so both paths reach the
+// versions semantic-release brings.
 const projectRequire = createRequire(import.meta.url);
 const semanticReleaseRequire = createRequire(
+  projectRequire.resolve("semantic-release/package.json"),
+);
+const pluginLoaderRequire = createRequire(
   join(
-    dirname(projectRequire.resolve("semantic-release/package.json")),
+    dirname(semanticReleaseRequire.resolve("@semantic-release/core")),
     "lib",
     "plugins",
     "utils.js",
@@ -59,7 +66,7 @@ const semanticReleaseRequire = createRequire(
 async function loadPlugin(name) {
   let path;
   try {
-    path = semanticReleaseRequire.resolve(name);
+    path = pluginLoaderRequire.resolve(name);
   } catch {
     path = projectRequire.resolve(name);
   }

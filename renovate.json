@@ -6,7 +6,8 @@
     ":automergeDigest"
   ],
   "description": [
-    "ignorePaths replaces the list of :ignoreModulesAndTests (pulled in by config:recommended; ignorePaths does not merge) without its **/test/** entry. That entry hid test/testimages/images.go, so the Valkey images the e2e suite runs against were never updated (docs/adr/0017-test-and-ci-policy.md, D43). Nothing else under test/ is a file any enabled manager reads."
+    "ignorePaths replaces the list of :ignoreModulesAndTests (pulled in by config:recommended; ignorePaths does not merge) without its **/test/** entry. That entry hid test/testimages/images.go, so the Valkey images the e2e suite runs against were never updated (docs/adr/0017-test-and-ci-policy.md, D43). Nothing else under test/ is a file any enabled manager reads.",
+    "constraints.npm keeps Renovate on npm 11, the npm of the Node in .nvmrc that both release jobs run. Unconstrained it installs the newest npm, and npm 12 (default allow-remote=none) refuses the registry tarball of a package that declares bundleDependencies under --package-lock-only (npm/cli#9800). semantic-release 26 brings npm 12 itself, which does, so its PR #289 kept the old package-lock.json and npm ci refused it (docs/adr/0017-test-and-ci-policy.md, D46)."
   ],
   "ignorePaths": [
     "**/node_modules/**",
@@ -34,6 +35,9 @@
   "prHourlyLimit": 0,
   "branchConcurrentLimit": 0,
   "rebaseWhen": "auto",
+  "constraints": {
+    "npm": "^11"
+  },
   "postUpdateOptions": [
     "gomodTidy",
     "gomodUpdateImportPaths"
