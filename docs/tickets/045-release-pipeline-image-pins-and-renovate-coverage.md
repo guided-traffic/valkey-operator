@@ -33,7 +33,7 @@ nothing shipped, and the operator image the chart names is not pinned at all. Al
 digest updates of every `custom.regex` manager, so a new custom manager inherits automerge; majors
 are manual (`:237-250`); `minimumReleaseAge` is set nowhere. `:274-283` makes custom-manager commits
 `fix(deps)`, only github-actions (`:284-290`) and the `nvm` manager (`.nvmrc`, Node for the release
-tooling, ADR 0017 D46) are `chore`. Every `fix` is a patch release, and under
+tooling, ADR 0017 D46) and npm (same decision) are `chore`. Every `fix` is a patch release, and under
 [ADR 0005](../adr/0005-upgrade-neutral-defaults-and-anti-affinity.md) D11 a release rolls every
 multi-replica data StatefulSet on the chart-default path (not on kustomize or a floating Helm
 `image.tag`). [ADR 0033](../adr/0033-generated-pods-take-a-seccomp-profile-and-an-opt-in-user-namespace.md)
@@ -79,7 +79,7 @@ The Kind and Helm `version:` inputs are moved by the built-in github-actions man
   lists each regex file twice). No key in it is global-only.
 - **CI-only bumps release.** A golangci-lint bump alone cut `v1.12.1`. golangci-lint, gocyclo, gosec,
   govulncheck and kustomize never ship; controller-gen stamps the shipped CRD
-  ([`crd.yaml:8`](../../deploy/helm/valkey-operator/templates/crd.yaml)); npm covers release tooling.
+  ([`crd.yaml:8`](../../deploy/helm/valkey-operator/templates/crd.yaml)).
 
 - **A push to `main` cancels the release in flight.** The workflow's `concurrency` group
   (`release.yml:12-14`) has `cancel-in-progress: true` for every ref, `main` included. On
@@ -312,9 +312,9 @@ stay `fix` in both options.
 
 - **b - an explicit list (recommended).** golangci-lint, gocyclo, gosec, govulncheck, kustomize (full
   Makefile `depName`s), `kindest/node`, `cert-manager/cert-manager`, setup-envtest only if Q2 = B,
-  `valkey/valkey` scoped to `images.go`; a second rule for npm. controller-gen stays `fix`. A
+  `valkey/valkey` scoped to `images.go`. controller-gen stays `fix`. A
   forgotten CI-only tool causes an extra release.
-- **c - by file** (`Makefile`, `images.go`, npm), controller-gen included. No list, but a
+- **c - by file** (`Makefile`, `images.go`), controller-gen included. No list, but a
   controller-gen bump changes the shipped CRD without its own release.
 
 b fails toward an extra release, c toward a silent non-release of a shipped change.

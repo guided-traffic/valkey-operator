@@ -394,8 +394,10 @@ upstream is still incompatible.~~ ~~*(Re-decided 2026-10-11:)* the preset is on 
 generator pinned to `15.0.0-beta.3`, the first release shipping writer@9; the commit analyzer
 stays on 13.x.~~ *(Re-decided 2026-12-07:)* the preset is on 10.x, and `package.json` pins
 neither the generator nor the commit analyzer and carries no override: semantic-release 26
-depends on the generator 15.0.0-beta.4 (writer@9) and the analyzer 14.0.0-beta.5 itself, and one
-conventional-changelog-writer is in the tree. A red `release-tooling` on a preset or
+depends on the generator (15.x, writer@9) and the analyzer (14.x) itself, and one
+conventional-changelog-writer is in the tree. **The npm set moves in one Renovate PR, majors
+included** (decided 2026-12-29): split, npm 11 wrote a lockfile without the commit analyzer. It
+is `chore`, automerges on minor and patch, and waits for a person when it holds a major. A red `release-tooling` on a preset or
 semantic-release PR still means the set does not work. **semantic-release 26 loads a plugin
 through `@semantic-release/core`, from the core's install first and then from the project**, so a
 root pin of a plugin shadows the version semantic-release depends on, and the release loads the
@@ -441,7 +443,12 @@ with the Go version group only** — the `dockerfile` manager is disabled for it
 duplicate PR could never pass alone. **A Makefile tool may sit on an upstream pseudo-version**
 when its last release cannot run on the Go CI moves to (gosec v2.29.0 cannot read Go 1.27.2's
 export data); the regex accepts it and Renovate replaces it with the next release.
-→ [ADR 0017](docs/adr/0017-test-and-ci-policy.md) D56, D57, D58
+**A `k8s.io/*` minor is never proposed on its own** (decided 2026-12-29): controller-runtime is
+built against one Kubernetes minor and brings it by MVS; patches get their own PR. **Renovate runs
+`make renovate-regenerate`** on every `k8s.io/*` and `sigs.k8s.io/*` branch and commits the CRDs, so
+a controller-gen bump no longer waits for a hand-made commit. A new generated file needs its path
+in `fileFilters` in `renovate.json`, or that PR stays red.
+→ [ADR 0017](docs/adr/0017-test-and-ci-policy.md) D56, D57, D58, D62, D63
 
 ### E2E cluster topology
 

@@ -159,7 +159,7 @@ test-image-tools: ## Verify the pinned Valkey images contain every tool the gene
 .PHONY: test-release-tooling
 test-release-tooling: ## Verify the semantic-release dependency set renders release notes (needs node+npm, no cluster).
 	@echo "Checking the semantic-release dependency set renders release notes..."
-	npm ci --no-audit --no-fund
+	npm ci --engine-strict --no-audit --no-fund
 	node hack/verify-release-tooling.mjs
 
 # -parallel=8: at most eight E2E tests at once, locally and in CI. Without it go test
@@ -341,6 +341,16 @@ run: fmt vet ## Run a controller from your host.
 
 .PHONY: generate-all
 generate-all: manifests generate sync-helm-crd ## Regenerate CRD, DeepCopy code, and sync Helm chart. Run this after any api/v1/ type change.
+
+# Renovate runs this target on the branches that change an input of the generators
+# (renovate.json postUpgradeTasks, docs/adr/0017-test-and-ci-policy.md, D63).
+# k8s.io/pod-security-admission is a direct dependency that controller-runtime does not
+# require, so nothing else moves it when a controller-runtime minor raises k8s.io/api.
+.PHONY: renovate-regenerate
+renovate-regenerate: ## Align k8s.io/pod-security-admission with k8s.io/api, then regenerate (run by Renovate).
+	go get k8s.io/pod-security-admission@$$(go list -m -f '{{.Version}}' k8s.io/api)
+	go mod tidy
+	$(MAKE) generate-all
 
 .PHONY: docker-build
 docker-build: generate-all ## Build docker image with the manager (regenerates CRD and DeepCopy first).

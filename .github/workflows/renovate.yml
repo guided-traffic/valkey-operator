@@ -49,3 +49,7 @@ jobs:
           RENOVATE_AUTODISCOVER: 'true'
           RENOVATE_AUTODISCOVER_FILTER: 'guided-traffic/valkey-operator'
           RENOVATE_REQUIRE_CONFIG: 'required'
+          # The one command renovate.json may run on a branch (postUpgradeTasks,
+          # docs/adr/0017-test-and-ci-policy.md, D63). Anything else is refused and
+          # reported on the PR as an artifact error.
+          RENOVATE_ALLOWED_COMMANDS: '["^make renovate-regenerate$"]'

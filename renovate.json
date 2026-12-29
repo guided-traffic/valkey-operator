@@ -283,10 +283,54 @@
       ],
       "groupName": "Kubernetes Go modules",
       "groupSlug": "k8s-go-modules",
+      "separateMinorPatch": true,
       "matchPackageNames": [
         "/^k8s.io//",
         "/^sigs.k8s.io//"
       ]
+    },
+    {
+      "description": "k8s.io/* minors come with controller-runtime, never on their own. controller-runtime is built against one Kubernetes minor, and between a Kubernetes release and the matching controller-runtime release the two do not compile together (k8s.io 0.38 beside controller-runtime 0.25). The controller-runtime minor raises k8s.io/* through its own go.mod; patches stay enabled and get their own PR (separateMinorPatch above, without which the newer minor would hide them). klog has its own version line (docs/adr/0017-test-and-ci-policy.md, D62).",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "/^k8s\\.io//",
+        "!k8s.io/klog/v2"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Regenerate the CRDs, the RBAC role, DeepCopy and the chart CRD in the PR that changes their input: controller-gen stamps its version into the CRDs, and the k8s.io types carry their field descriptions into them. Without it such a PR is red on 'Generated Manifests Up To Date' until a person commits the output. The command is allowed in .github/workflows/renovate.yml (docs/adr/0017-test-and-ci-policy.md, D63).",
+      "matchManagers": [
+        "gomod",
+        "custom.regex"
+      ],
+      "matchPackageNames": [
+        "/^k8s\\.io//",
+        "/^sigs\\.k8s\\.io//"
+      ],
+      "postUpgradeTasks": {
+        "commands": [
+          "make renovate-regenerate"
+        ],
+        "fileFilters": [
+          "go.mod",
+          "go.sum",
+          "api/**/zz_generated.*.go",
+          "config/crd/bases/**",
+          "config/rbac/role.yaml",
+          "deploy/helm/valkey-operator/templates/crd.yaml"
+        ],
+        "executionMode": "branch",
+        "installTools": {
+          "golang": {}
+        }
+      }
     },
     {
       "description": "k8s.io/kube-openapi and sigs.k8s.io/structured-merge-diff are indirect deps whose compatible version is dictated by the k8s.io/apimachinery release branch, not by their own tip. Renovate's digest updates advanced kube-openapi past the commit where it switched to structured-merge-diff/v7, which apimachinery v0.37.0 cannot compile against - every job that loads packages died on 'cannot use typeSchema.Types ... v7 ... as ... v6'. Let MVS pick both from apimachinery; they still advance whenever the k8s.io/* group does.",
@@ -347,6 +391,51 @@
         "nvm"
       ],
       "semanticCommitType": "chore"
+    },
+    {
+      "description": "npm release tooling: one PR for the whole set, majors included. semantic-release and its plugins constrain each other through peer dependencies; split into a minor and a major PR, npm 11 wrote a package-lock.json without @semantic-release/commit-analyzer and npm ci refused it. 'chore' instead of 'fix': nothing shipped runs on it, so a bump must not cut a release that rolls the fleet (docs/adr/0017-test-and-ci-policy.md, D46)",
+      "matchManagers": [
+        "npm"
+      ],
+      "groupName": "release tooling",
+      "groupSlug": "release-tooling",
+      "separateMajorMinor": false,
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "npm release tooling: automerge minor and patch updates after CI passes; the PR's own release-tooling job installs and runs the new set (docs/adr/0017-test-and-ci-policy.md, D46)",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true
+    },
+    {
+      "description": "npm release tooling: require manual review for major updates. One major in the set holds the whole PR",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false,
+      "labels": [
+        "dependencies",
+        "major-update"
+      ]
+    },
+    {
+      "description": "constraints.npm above is the npm major of the Node pinned in .nvmrc and moves with it by hand. Renovate extracts its own constraint as a dependency and proposed npm 12, the version the pin exists to keep out (docs/adr/0017-test-and-ci-policy.md, D46)",
+      "matchManagers": [
+        "renovate-config"
+      ],
+      "matchDepNames": [
+        "npm"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [

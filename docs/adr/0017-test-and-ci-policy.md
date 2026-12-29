@@ -24,6 +24,19 @@ its fixture rule, `TestE2E_SidecarFailoverDrainMaster`, found by the last full e
 day and fixed. Each is recorded at its decision. The same day also made D52 to D55 new and
 amended D6 and D42 (the paragraphs below).
 
+Amended 2026-12-29: **D62 and D63 are new, D46 and D48 are amended.** Five Renovate pull requests
+had stayed open for up to six weeks, for four reasons, each of which would have come back:
+
+* The npm release tooling had no automerge rule, and semantic-release and its plugins arrived in
+  two pull requests, the minor updates and the majors. Their peer dependencies do not allow that:
+  with semantic-release 26.0.3 beside `@semantic-release/git` 11 and `github` 12, npm 11.21.3
+  writes a lockfile without `@semantic-release/commit-analyzer`, and `npm ci` refuses it (D46).
+* Renovate extracted its own `constraints.npm` as a dependency and proposed npm 12, which the
+  constraint exists to keep out (D46).
+* The Kubernetes 0.38 modules were proposed before a controller-runtime release that compiles with
+  them existed (D62).
+* The same pull request changed the generated CRDs, and nothing regenerated them (D63).
+
 Amended 2026-11-25: **D61 is new.** `make test-image-tools` pulls every image it checks before
 the first check, with retries. On 2026-11-24 one TLS handshake timeout at `auth.docker.io` turned
 the job red on `main` and skipped the release. Verified locally, green; the retry path itself
@@ -708,7 +721,8 @@ on `cannot use typeSchema.Types (… v7 …) as … v6 … in struct literal` �
 `golangci-lint`, `govulncheck`, unit and integration alike. **This is not a security carve-out:**
 both still advance whenever the `k8s-go-modules` group does, which is the only version of them
 that was ever supported; what is given up is a fix landing in the days between a kube-openapi
-commit and the k8s patch release that adopts it.
+commit and the k8s patch release that adopts it. *(Amended 2026-12-29:)* D62 applies the same
+rule one level up: controller-runtime dictates the Kubernetes minor.
 
 **D50 — An e2e that forces a transient state pins the object identity it acts on, never a
 state name.** A rolling-update state annotation names a *phase*, and a phase spans more than
@@ -985,8 +999,8 @@ a failed run leaves one namespace running for the rest of the suite, on a cluste
 deleted at the end of the job anyway.
 
 **D46 — The release tooling is exercised where its updates land: in PR CI, against the
-committed lockfile.** ~~Three~~ ~~Five~~ Six rules *(the fourth added 2026-10-11, the fifth
-2026-11-08, the sixth 2026-12-07)*:
+committed lockfile.** ~~Three~~ ~~Five~~ ~~Six~~ Seven rules *(the fourth added 2026-10-11, the fifth
+2026-11-08, the sixth 2026-12-07, the seventh 2026-12-29)*:
 
 * [`hack/verify-release-tooling.mjs`](../../hack/verify-release-tooling.mjs) drives
   `analyzeCommits` and `generateNotes` through the plugin configuration read from
@@ -1060,6 +1074,19 @@ committed lockfile.** ~~Three~~ ~~Five~~ Six rules *(the fourth added 2026-10-11
   which declares them. #289 failed with `EALLOWREMOTE` on `npm-12.2.3.tgz`, kept the semantic-release
   25 lockfile beside the 26 pin, and `npm ci` refused the branch. The constraint names the npm
   major of the pinned Node and moves with it, by hand, when a Node major brings another.
+  *(Amended 2026-12-29:)* Renovate's `renovate-config` manager extracts the constraint as a
+  dependency of its own and proposed `^12`; that one dependency is disabled. npm/cli#9800 is closed
+  since 2026-12-01, but npm 12.2.3 is still the newest release and predates that, and the reason
+  for the pin is the npm the two jobs run, not the bug alone.
+* *(Added 2026-12-29.)* **The npm set moves in one pull request, and automerges unless it holds a
+  major.** semantic-release and its plugins constrain each other through peer dependencies, so a
+  split set is one that no one tests and that npm may fail to lock: majors are in the same group
+  (`separateMajorMinor: false`). A minor or patch automerges for the reason the fifth rule gives
+  for Node: the pull request's own `release-tooling` job installs and runs the new set. That job
+  installs with `--engine-strict`, so a package that dropped the pinned Node fails instead of
+  printing a warning. A major waits for a person, and holds the rest of the group until then,
+  because the check does not run the git and github plugins (Residual risks). The type is `chore`,
+  as for Node: nothing shipped runs on it.
 
 ### The rootless posture ([ADR 0032](0032-generated-pods-run-rootless.md))
 
@@ -1332,7 +1359,8 @@ runs with `main`'s Go — and a pull-request run is pinned to the merge commit i
 on, so re-running it re-tests the old base. With `conflicted`, the only events that ran CI
 again were a conflict, a newer upstream version, or someone ticking the rebase box. A green
 automerge PR merges as soon as its checks pass, so the PRs this rebases are the red and the
-pending ones; non-automerge PRs (majors, npm) keep rebasing on conflict only.
+pending ones; non-automerge PRs (majors~~, npm~~) keep rebasing on conflict only. *(Corrected
+2026-12-29: npm minors and patches automerge now, D46.)*
 
 **D57 — The Go builder image belongs to the Go version group alone.** The Containerfile's
 `FROM golang:<version>-alpine` is updated by the group's custom manager, together with
@@ -1355,6 +1383,29 @@ built against x/tools v0.51.0. The pin is chosen only when a release cannot run 
 moves to; it is never a way to take unreleased rules early. The comment above the variable
 names the reason, and the regex has to see the `# renovate:` line directly above the variable,
 so the comment goes above that line.
+
+**D62 — A Kubernetes minor arrives with controller-runtime, never on its own** (2026-12-29).
+controller-runtime is built against one Kubernetes minor. Between a Kubernetes release and the
+controller-runtime release that follows it the two do not compile together: k8s.io 0.38 swapped
+`structured-merge-diff/v6` for `/v7`, and controller-runtime 0.25.3's fake client still takes v6.
+Renovate cannot express "wait for the other package", so `renovate.json` disables minor and major
+updates of `k8s.io/*` (klog excepted, it has its own version line). The controller-runtime minor
+raises them through its own `go.mod`, by MVS, in one pull request. Patches of the current minor
+stay enabled; `separateMinorPatch` is what keeps them visible, because Renovate otherwise proposes
+only the newest version of both, and the disabled minor would hide every patch behind it.
+`k8s.io/pod-security-admission` is a direct dependency that controller-runtime does not require,
+so MVS leaves it behind; `make renovate-regenerate` (D63) sets it to the version of `k8s.io/api`.
+
+**D63 — Renovate regenerates the manifests in the pull request that changes their input**
+(2026-12-29). A bump of controller-gen (its version is stamped into the CRDs) or of `k8s.io/api`
+and `k8s.io/apimachinery` (their field descriptions are) changes generated files, and
+`Generated Manifests Up To Date` refused it until a person committed them. The rule for `k8s.io/*`
+and `sigs.k8s.io/*` runs `make renovate-regenerate` once per branch (`postUpgradeTasks`), with the
+Go toolchain Renovate installs for it (`installTools`), and commits only the files listed in
+`fileFilters`. The command is allowed by name in
+[`renovate.yml`](../../.github/workflows/renovate.yml) (`RENOVATE_ALLOWED_COMMANDS`); the
+repository configuration cannot widen that. The gate is unchanged: a task that fails is reported
+on the pull request as an artifact error, and one that did nothing leaves the CI job red.
 
 **D60 — The Kind nodes of the e2e legs pull from Docker Hub with credentials.** `Login to Docker
 Hub` authenticates the runner's Docker daemon, which builds the operator image. Every image a
@@ -1424,10 +1475,18 @@ checks run before any check starts: the `test/testimages` pins through `pinnedIm
 * **Branch protection is repository state, not a file in this repository** (D47). Nothing in a
   PR proves the list is still complete; the enumeration above is the only record, and it goes
   stale silently if a job is added without touching it.
-* A generator-tool bump (controller-tools, kustomize) now **blocks its own automerge** until a
+* ~~A generator-tool bump (controller-tools, kustomize) now **blocks its own automerge** until a
   human runs `make generate-all` and commits (D47). That red PR is the intended outcome, not a
   regression — Renovate runs inside the action's container, which carries no Go toolchain, so it
-  cannot regenerate for itself.
+  cannot regenerate for itself.~~ *(Superseded 2026-12-29 by D63: the image brings `make` and
+  installs Go on demand, as it always did for `go mod tidy`.)*
+* **A new Kubernetes minor is invisible until controller-runtime adopts it (D62).** Nothing on the
+  dashboard says that one is waiting.
+* **controller-gen runs in the Renovate job (D63)**, next to the App token that can write to the
+  repository. It ran only in CI jobs without that token before.
+* **An npm minor or patch reaches the release job unread (D46, seventh rule)**, and that job holds
+  a token that can write to the repository. An npm bump reaches a release only with the next
+  shipped change, because it is a `chore`.
 * `k8s.io/kube-openapi` and `sigs.k8s.io/structured-merge-diff` no longer appear in any Renovate
   PR (D48), so their movement is invisible until the `k8s.io/*` group bumps.
 * **A flaky required check now blocks every merge (D47).** That is the cost the 2026-09-18
@@ -1582,9 +1641,26 @@ guarantee is D47; a merge queue is the version of this worth revisiting, not `st
 
 ### Teach Renovate to run `make generate-all` via `postUpgradeTasks`
 
-Rejected: `renovatebot/github-action` runs Renovate in its own container, which has no Go
+~~Rejected: `renovatebot/github-action` runs Renovate in its own container, which has no Go
 toolchain and no `controller-gen`, so the task would fail or silently no-op — and a
-regeneration that silently no-ops is exactly the failure D47 exists to stop.
+regeneration that silently no-ops is exactly the failure D47 exists to stop.~~ *(Taken 2026-12-29,
+D63: the premise was wrong. Renovate installs Go at run time, and a no-op is caught by the CI job.)*
+
+### Leave the Kubernetes minor red until controller-runtime follows (D62)
+
+Rejected: it would have turned green on its own, but the red lasts as long as controller-runtime
+takes (0.38 was released on 2026-12-16 and was still without a match on 2026-12-29), D56 rebases
+the pull request whenever `main` moves and runs the full pipeline each time, and a pull request
+that stays red teaches people to ignore red ones.
+
+### Cap `k8s.io/*` with `allowedVersions` (D62)
+
+Rejected: a cap is a number somebody has to raise with every minor.
+
+### Build on an unreleased controller-runtime (D62)
+
+Rejected: D58 allows an upstream commit for a tool that never ships. controller-runtime is in the
+operator binary.
 
 ### Pin `k8s.io/kube-openapi` to a digest and let Renovate keep proposing bumps
 
@@ -1655,6 +1731,14 @@ Renovate would still write the lockfile with an npm major that neither job runs.
 
 ## Residual risks
 
+* **D62, D63 and D46's seventh rule have not been through a run of this repository's Renovate**
+  (recorded 2026-12-29). Verified with Renovate 45: `renovate-config-validator --strict` accepts
+  the configuration. A local lookup run filters the 0.38 minors and the npm constraint out and
+  puts the four npm packages into one branch; with the modules set back to 0.37.3 it proposes
+  0.37.4 in a branch of its own. In the Renovate image, `make renovate-regenerate` on a tree with
+  controller-runtime's `main` (built against 0.38) exits 0, aligns `pod-security-admission` and
+  rewrites the CRDs; the unit tier passes on that tree. Not verified: Renovate itself running the
+  task and committing its files, and the controller-runtime minor, which is not released.
 * **D61's retry has not run.** Locally the pre-pull succeeded at the first attempt, and the
   check was green. The marker for a missing reference was read off a real `docker pull` of a
   tag that does not exist (`manifest unknown`). A registry failure that outlasts about 75 s
@@ -1891,7 +1975,7 @@ Renovate would still write the lockfile with an npm major that neither job runs.
 * [`test/e2e/topology_abandon_test.go`](../../test/e2e/topology_abandon_test.go) — `jamSyncFromPromotedReplica` and the D50 identity gate (`jamPod0Replication` until 2026-10-11)
 * [`test/e2e/sidecar_test.go`](../../test/e2e/sidecar_test.go) — `TestE2E_SidecarFailoverDrainMaster`, the second D50 instance (2026-09-26); `waitForPodRecreated` lives in [`e2e_test.go`](../../test/e2e/e2e_test.go)
 * [`test/e2e/e2e_test.go`](../../test/e2e/e2e_test.go) — `readyEndpointPodNames`, the single D51 endpoint reader
-* [`renovate.json`](../../renovate.json) — the D48 rule, and the automerge rules that carried the D47 break onto `main`; `rebaseWhen` (D56), the disabled `dockerfile` `golang` dependency (D57) and the Makefile regex manager that accepts a pseudo-version (D58)
+* [`renovate.json`](../../renovate.json) — the D48 rule, and the automerge rules that carried the D47 break onto `main`; `rebaseWhen` (D56), the disabled `dockerfile` `golang` dependency (D57), the Makefile regex manager that accepts a pseudo-version (D58), the disabled `k8s.io/*` minors (D62) and the `postUpgradeTasks` (D63)
 * [`Makefile`](../../Makefile) — `GOSEC_VERSION`, the D58 pin, and the comment above its `# renovate:` line
 * [`hack/verify-release-tooling.mjs`](../../hack/verify-release-tooling.mjs) — the D46 render check and its Node major check; [`package.json`](../../package.json) and `package-lock.json` carry the pins it tests
 * [`.nvmrc`](../../.nvmrc) — the one Node pin (D46, fifth rule); the `nvm` rules at the end of `packageRules` in [`renovate.json`](../../renovate.json)

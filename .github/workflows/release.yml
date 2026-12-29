@@ -1181,8 +1181,11 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      # --engine-strict: a package that no longer supports the Node of .nvmrc fails here
+      # instead of printing a warning, because Renovate automerges the minor and patch
+      # updates of this set (docs/adr/0017-test-and-ci-policy.md, D46).
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --engine-strict
 
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
         run: npm audit signatures

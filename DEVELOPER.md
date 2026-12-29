@@ -274,8 +274,8 @@ not do for you:
 | cert-manager | v1.17.2 in the Makefile (`cert-manager-install`) and in `release.yml` | nothing automatic |
 | Valkey test images | [`test/testimages/images.go`](test/testimages/images.go), one pin per major line | Renovate custom manager, capped per major so a new major is a decision ([ADR 0017](docs/adr/0017-test-and-ci-policy.md) D43) |
 | Exporter default image | `DefaultMetricsExporterImage` in [`api/v1/valkey_types.go`](api/v1/valkey_types.go), pinned by digest | nothing automatic; no Renovate manager covers `api/v1` ([ADR 0033](docs/adr/0033-generated-pods-take-a-seccomp-profile-and-an-opt-in-user-namespace.md) D5) |
-| Kubernetes Go modules | `go.mod` | Renovate group "Kubernetes Go modules"; `k8s.io/kube-openapi` and `sigs.k8s.io/structured-merge-diff` are disabled and follow `k8s.io/apimachinery` by MVS ([ADR 0017](docs/adr/0017-test-and-ci-policy.md) D48) |
-| semantic-release | exact versions in `package.json`, locked in `package-lock.json`; Node exactly in [`.nvmrc`](.nvmrc), read by both jobs that run Node | Renovate's npm manager (enabled by `config:recommended`; its PRs are not automerged); `.nvmrc` by its nvm manager, minor and patch automerged as `chore`, a major by hand; the conventionalcommits preset is on 10.x; `@semantic-release/commit-analyzer` and `@semantic-release/release-notes-generator` are not pinned, they are the versions semantic-release 26 depends on (14.0.0-beta.5 and 15.0.0-beta.4, the latter with writer@9), because a root pin shadows them; Renovate writes the lockfile with npm 11 (`constraints.npm`), the npm of the pinned Node ([ADR 0017](docs/adr/0017-test-and-ci-policy.md) D46) |
+| Kubernetes Go modules | `go.mod` | Renovate group "Kubernetes Go modules"; `k8s.io/kube-openapi` and `sigs.k8s.io/structured-merge-diff` are disabled and follow `k8s.io/apimachinery` by MVS ([ADR 0017](docs/adr/0017-test-and-ci-policy.md) D48). Patches get their own PR; a minor of `k8s.io/*` is never proposed, it arrives with the controller-runtime minor (D62) |
+| semantic-release | exact versions in `package.json`, locked in `package-lock.json`; Node exactly in [`.nvmrc`](.nvmrc), read by both jobs that run Node | Renovate's npm manager, one group "release tooling" with the majors in it, `chore`; minor and patch automerged, a major by hand, and it holds the whole group; `.nvmrc` by its nvm manager, minor and patch automerged as `chore`, a major by hand; the conventionalcommits preset is on 10.x; `@semantic-release/commit-analyzer` and `@semantic-release/release-notes-generator` are not pinned, they are the versions semantic-release 26 depends on (14.0.0 and 15.0.1, the latter with writer@9), because a root pin shadows them; Renovate writes the lockfile with npm 11 (`constraints.npm`), the npm of the pinned Node ([ADR 0017](docs/adr/0017-test-and-ci-policy.md) D46) |
 
 ## Continuous integration and the release
 
@@ -296,7 +296,7 @@ pull request into it, and on demand. All jobs run on self-hosted runners.
 | Integration Tests (envtest) | `make test-integration-coverage` |
 | Valkey Image Tools | `make test-image-tools` |
 | Generated Manifests Up To Date | `make generate-all`, then fails on any diff or untracked file ([ADR 0014](docs/adr/0014-rbac-lives-in-three-places.md) D5) |
-| Release Tooling | installs `libatomic1` and the Node of `.nvmrc`, then `npm ci`, `npm audit signatures`, `node hack/verify-release-tooling.mjs` |
+| Release Tooling | installs `libatomic1` and the Node of `.nvmrc`, then `npm ci --engine-strict`, `npm audit signatures`, `node hack/verify-release-tooling.mjs` |
 | Combined Coverage Report | merges the unit and integration profiles, writes the badge artifact and comments on the pull request. No coverage threshold fails it |
 | Semantic Release | push to `main` only, and only when all thirteen jobs in its `needs:` succeed: every job above except `e2e-gate`, with the E2E matrix counted once |
 
@@ -330,6 +330,11 @@ rebased on the next run, so a check that was red because of `main` (a Go release
 vulnerability turns every open PR's `Vulnerability Check` red) is re-tested once `main` carries the
 fix ([ADR 0017](docs/adr/0017-test-and-ci-policy.md) D56). Re-running a failed job does not do
 that: the run stays on the merge commit it was started for.
+
+On a branch that moves a `k8s.io/*` or `sigs.k8s.io/*` version, controller-gen included, Renovate
+runs `make renovate-regenerate` and commits the regenerated CRDs, RBAC role and DeepCopy code with
+the bump. It is the only command it may run: `RENOVATE_ALLOWED_COMMANDS` in the workflow names it
+([ADR 0017](docs/adr/0017-test-and-ci-policy.md) D63).
 
 ## Adding things
 
